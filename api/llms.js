@@ -1,4 +1,5 @@
-// Serves /llms.txt (see the rewrite in vercel.json), always up to date with Are.na.
+// Backup for /llms.txt: normally the file saved at build time is served (see
+// llmsFile in server/vitePlugins.js), and this only runs if it is missing.
 import { cacheControl, loadProjects } from "../server/arena.js";
 import { llmsTxt } from "../server/describe.js";
 
