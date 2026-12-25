@@ -1,5 +1,5 @@
 import styled from 'styled-components'
-import { GRID } from '../../grid/index.js'
+import { GRID, centeredPadding } from '../../grid/index.js'
 
 export const Article = styled.article`
   padding: 9.5rem;
@@ -10,7 +10,7 @@ export const Article = styled.article`
   }
 
   @media ${GRID.MEDIA_MOBILE} {
-    padding: 2.5rem 1.5rem;
+    padding: 2.5rem ${centeredPadding('1.5rem')};
   }
   font-family: var(--font-display);
   color: #131313;

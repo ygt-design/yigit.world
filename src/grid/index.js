@@ -1,4 +1,4 @@
-export { GRID } from "./config.js";
+export { GRID, centeredPadding } from "./config.js";
 export {
   Grid,
   GridCell,

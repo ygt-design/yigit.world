@@ -12,6 +12,21 @@
 const BREAKPOINT = "1120px";
 const BREAKPOINT_TABLET = "1120px";
 
+/**
+ * The mobile layout runs all the way up to tablets and small laptops, so its
+ * content sits in one centred column no wider than this. Phones are narrower
+ * and never reach it.
+ */
+const CONTENT_WIDTH_MOBILE = "32rem";
+
+/**
+ * Side padding that centres that column, but never drops below `min`. It is
+ * padding rather than a max-width so scroll areas and backgrounds stay full
+ * width. Use on children of a full-width element (100% is the parent's width).
+ */
+export const centeredPadding = (min) =>
+  `max(${min}, calc((100% - ${CONTENT_WIDTH_MOBILE}) / 2))`;
+
 export const GRID = {
   // ── Desktop ────────────────────────────────────────────────
   /** Number of grid columns on desktop */
@@ -37,8 +52,8 @@ export const GRID = {
   // ── Mobile (≤ BREAKPOINT) ──────────────────────────────────
   /** Number of grid columns on mobile */
   COLUMNS_MOBILE: 4,
-  /** Horizontal page padding on mobile (CSS value) */
-  PADDING_MOBILE: "20px",
+  /** Horizontal page padding on mobile; grows to centre the content column */
+  PADDING_MOBILE: centeredPadding("20px"),
   /** Column gap on mobile (CSS value) */
   GAP_MOBILE: "1rem",
   /** Row gap on mobile (CSS value) */
