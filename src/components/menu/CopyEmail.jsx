@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import styled from 'styled-components'
+import { EMAIL } from '../../content.js'
 
 const CopyEmailWrap = styled.span`
   position: relative;
@@ -36,8 +37,6 @@ const CopyTooltip = styled.span`
   z-index: 10;
   will-change: transform;
 `
-
-export const EMAIL = 'designer.ygt@gmail.com'
 
 export default function CopyEmail() {
   const [copied, setCopied] = useState(false)

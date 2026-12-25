@@ -15,6 +15,7 @@ const showTiltDebug = new URLSearchParams(window.location.search).has("tilt");
 import { SwingProvider } from "./motion/SwingProvider.jsx";
 import { useSwing } from "./motion/swingContext.js";
 import { GRID } from "./grid/index.js";
+import { projectSlug } from "./arena/projectSlug.js";
 import GlobalStyle from "./styles.js";
 
 // Tracks whether the viewport is at/below the mobile breakpoint. Drives the
@@ -34,18 +35,6 @@ function useIsMobile() {
   }, [query]);
   return isMobile;
 }
-
-// Readable URL slug from a project title (strip the ‡ marker + punctuation),
-// falling back to the Are.na channel slug.
-const projectSlug = (project) => {
-  if (!project) return "";
-  const fromTitle = project.title
-    ?.toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return fromTitle || project.slug || "";
-};
 
 // Deep link: capture ?project= at module load, before the URL-sync effect
 // (which runs on mount with no project) strips it from the address bar.

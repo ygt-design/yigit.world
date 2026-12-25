@@ -2,6 +2,7 @@ import styled from 'styled-components'
 import { Grid, GridCell, GridSpan4, GRID } from '../../grid/index.js'
 import ManifestoArticle from '../manifesto/ManifestoArticle.jsx'
 import CopyEmail from './CopyEmail.jsx'
+import { ARENA_URL, BIO, INSTAGRAM_URL, NAME } from '../../content.js'
 import resumeUrl from '../../assets/YigitToprak_Resume_2026.pdf'
 
 const MenuLayer = styled.nav`
@@ -204,20 +205,11 @@ export default function Menu({
         <GridSpan4 $start={1} $startMobile={1} $spanMobile={4}>
           <Bio>
             <p>
-              <span lang="tr">Yiğit</span> Toprak (yee-eet) is a graphic designer and programmer based
-              in Toronto. His work explores graphic systems built through
-              reimagined tools, interfaces, and processes.
+              <span lang="tr">{NAME}</span> {BIO[0]}
             </p>
+            <p>{BIO[1]}</p>
             <p>
-              His practice spans digital and physical design, hands-on making,
-              type design, visual identity, creative direction, editorial
-              design, custom software and hardware, performance, and design
-              pedagogy.
-            </p>
-            <p>
-              He has worked with clients including Google, CIBC, the University
-              of Toronto, Projectory, York University, Evergreen, NXNE, and SvN
-              Architects.{' '}
+              {BIO[2]}{' '}
               <ManifestoLink
                 href="#"
                 onClick={(e) => {
@@ -271,10 +263,10 @@ export default function Menu({
                 <CopyEmail />
               </li>
               <li>
-                <a href="https://www.instagram.com/yigit.world/" target='blank'>@yigit.world</a>
+                <a href={INSTAGRAM_URL} target='blank'>@yigit.world</a>
               </li>
               <li>
-                <a href="https://www.are.na/yigit-toprak-ceo0kj3p55g/index" target="_blank">are.na/yigit-toprak</a>
+                <a href={ARENA_URL} target="_blank">are.na/yigit-toprak</a>
               </li>
               <li>
                 <a href={resumeUrl} download="YigitToprak_Resume_2026.pdf">

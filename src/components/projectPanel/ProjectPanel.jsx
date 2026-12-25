@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react
 import styled, { css } from 'styled-components'
 import { GRID } from '../../grid/index.js'
 import {
-  fetchAllChannelContents,
+  getProjectContents,
   blockText,
   infoBlocksFromContents,
   tagsFromContents,
@@ -364,7 +364,7 @@ export default function ProjectPanel({ project, closing = false, onClosed, fullW
 
     ;(async () => {
       try {
-        const contents = await fetchAllChannelContents(project.slug)
+        const contents = await getProjectContents(project.slug)
         if (!cancelled) {
           setLoaded({
             slug: project.slug,

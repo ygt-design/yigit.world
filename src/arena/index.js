@@ -1,6 +1,8 @@
 export { getGroupSlug, fetchArena } from "./client.js";
 
-export { CHANNEL_PREFIX, LAYOUT_CHANNEL_SLUG } from "./constants.js";
+export { CHANNEL_PREFIX, LAYOUT_CHANNEL_SLUG, cleanTitle } from "./constants.js";
+
+export { projectSlug } from "./projectSlug.js";
 
 export {
   getGroup,
@@ -11,6 +13,8 @@ export {
   getChannelContents,
   fetchAllChannelContents,
   getBlock,
+  getProjects,
+  getProjectContents,
   findChannelByTitle,
   findChannelsByTitle,
   findBlockByTitle,

@@ -70,6 +70,22 @@ export async function fetchAllChannelContents(idOrSlug, { sort, skipCache } = {}
   return all;
 }
 
+// ─── Projects ────────────────────────────────────────────
+// Everything the site shows, in site order, in one request. index.html
+// preloads this exact URL so it downloads alongside the JavaScript.
+
+/** [{ id, slug, title, contents }] */
+export async function getProjects({ skipCache } = {}) {
+  const res = await fetchArena("/projects", { skipCache });
+  return res.data;
+}
+
+export async function getProjectContents(slug) {
+  const project = (await getProjects()).find((p) => p.slug === slug);
+  if (!project) throw new Error(`No project "${slug}"`);
+  return project.contents;
+}
+
 // ─── Layout ──────────────────────────────────────────────
 // The "Layout" channel on Are.na holds connections to the project channels
 // in the order they should appear on the site. Are.na displays the highest

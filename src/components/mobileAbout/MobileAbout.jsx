@@ -1,6 +1,7 @@
 import styled from 'styled-components'
 import { GRID } from '../../grid/index.js'
 import CopyEmail from '../menu/CopyEmail.jsx'
+import { ARENA_URL, BIO, INSTAGRAM_URL, NAME } from '../../content.js'
 import resumeUrl from '../../assets/YigitToprak_Resume_2026.pdf'
 
 const Wrap = styled.div`
@@ -117,19 +118,11 @@ export default function MobileAbout({
     <Wrap>
       <Bio>
         <p>
-          <span lang="tr">Yiğit</span> Toprak (yee-eet) is a graphic designer and programmer based in
-          Toronto. His work explores graphic systems built through reimagined
-          tools, interfaces, and processes.
+          <span lang="tr">{NAME}</span> {BIO[0]}
         </p>
+        <p>{BIO[1]}</p>
         <p>
-          His practice spans digital and physical design, hands-on making, type
-          design, visual identity, creative direction, editorial design, custom
-          software and hardware, performance, and design pedagogy.
-        </p>
-        <p>
-          He has worked with clients including Google, CIBC, the University of
-          Toronto, Projectory, York University, Evergreen, NXNE, and SvN
-          Architects.{' '}
+          {BIO[2]}{' '}
           <ManifestoLink
             href="#"
             onClick={(e) => {
@@ -149,13 +142,13 @@ export default function MobileAbout({
             <CopyEmail />
           </li>
           <li>
-            <a href="https://www.instagram.com/yigit.world/" target="_blank" rel="noreferrer">
+            <a href={INSTAGRAM_URL} target="_blank" rel="noreferrer">
               @yigit.world
             </a>
           </li>
           <li>
             <a
-              href="https://www.are.na/yigit-toprak-ceo0kj3p55g/index"
+              href={ARENA_URL}
               target="_blank"
               rel="noreferrer"
             >
