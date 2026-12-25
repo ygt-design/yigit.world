@@ -1,4 +1,5 @@
 import { fetchArena, getGroupSlug } from "./client.js";
+import { LAYOUT_CHANNEL_SLUG } from "./constants.js";
 
 // ─── Group ───────────────────────────────────────────────
 
@@ -73,8 +74,6 @@ export async function fetchAllChannelContents(idOrSlug, { sort, skipCache } = {}
 // The "Layout" channel on Are.na holds connections to the project channels
 // in the order they should appear on the site. Are.na displays the highest
 // connection position first, so we sort descending to mirror the UI.
-
-export const LAYOUT_CHANNEL_SLUG = "layout-it08wro-e2k";
 
 export async function getLayoutChannelOrder({ skipCache } = {}) {
   const contents = await fetchAllChannelContents(LAYOUT_CHANNEL_SLUG, { skipCache });

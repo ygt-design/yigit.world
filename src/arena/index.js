@@ -1,4 +1,6 @@
-export { BASE_URL, getAuthHeaders, getGroupSlug, fetchArena } from "./client.js";
+export { getGroupSlug, fetchArena } from "./client.js";
+
+export { CHANNEL_PREFIX, LAYOUT_CHANNEL_SLUG } from "./constants.js";
 
 export {
   getGroup,
@@ -15,7 +17,6 @@ export {
   findBlockByTitleInChannel,
   findBlocksByType,
   getChannelContentsByTitle,
-  LAYOUT_CHANNEL_SLUG,
   getLayoutChannelOrder,
   prefetchAll,
 } from "./api.js";

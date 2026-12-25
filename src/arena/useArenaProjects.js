@@ -8,9 +8,8 @@ import {
   posterSrc,
   tagsFromContents,
   THUMBNAIL_TITLE,
+  CHANNEL_PREFIX,
 } from "./index.js";
-
-const CHANNEL_PREFIX = "‡";
 
 const cleanTitle = (title) => (title ?? "").replace(/^‡\s*/, "").trim();
 
