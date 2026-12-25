@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useLayoutEffect, useRef } from 'react'
 import styled from 'styled-components'
 import { Grid, GridCell, GRID } from '../../grid/index.js'
 import Label from '../label/Label.jsx'
@@ -146,11 +146,13 @@ export default function ArenaLabels({
   const [footprints, setFootprints] = useState({})
 
   const onReadyRef = useRef(onReady)
-  useEffect(() => {
+  useLayoutEffect(() => {
     onReadyRef.current = onReady
   })
 
-  useEffect(() => {
+  // Before paint: this fills in the tag list above the labels on mobile, which
+  // would otherwise push them down after they were first drawn.
+  useLayoutEffect(() => {
     if (status === 'ready') onReadyRef.current?.(items)
     else if (status === 'error') onReadyRef.current?.()
   }, [items, status])
