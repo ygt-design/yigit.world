@@ -1,4 +1,6 @@
-const BASE_URL = "https://api.are.na/v3";
+// Our own Vercel function (api/arena.js), which holds the Are.na key and only
+// serves the group's ‡ project channels and the Layout order.
+const ENDPOINT = "/api/arena";
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 const CACHE_PREFIX = "arena:";
 
@@ -45,23 +47,15 @@ function cacheSet(key, data) {
   }
 }
 
-function getAuthHeaders() {
-  const token = import.meta.env.VITE_ARENA_API_KEY;
-  if (!token) throw new Error("VITE_ARENA_API_KEY is not set");
-  return { Authorization: `Bearer ${token}` };
-}
-
 function getGroupSlug() {
   const slug = import.meta.env.VITE_GROUP_SLUG;
   if (!slug) throw new Error("VITE_GROUP_SLUG is not set");
   return slug;
 }
 
-async function fetchArena(
-  path,
-  { params, authenticated = true, skipCache = false } = {},
-) {
-  const url = new URL(`${BASE_URL}${path}`);
+async function fetchArena(path, { params, skipCache = false } = {}) {
+  const url = new URL(ENDPOINT, window.location.origin);
+  url.searchParams.set("path", path);
   if (params) {
     Object.entries(params).forEach(([key, value]) => {
       if (value !== undefined && value !== null) {
@@ -81,10 +75,7 @@ async function fetchArena(
   if (inflight.has(cacheKey)) return inflight.get(cacheKey);
 
   const promise = (async () => {
-    const headers = { "Content-Type": "application/json" };
-    if (authenticated) Object.assign(headers, getAuthHeaders());
-
-    const res = await fetch(url.toString(), { headers });
+    const res = await fetch(url.toString());
 
     if (res.status === 304) return null;
 
@@ -108,4 +99,4 @@ async function fetchArena(
   return promise;
 }
 
-export { BASE_URL, getAuthHeaders, getGroupSlug, fetchArena };
+export { getGroupSlug, fetchArena };

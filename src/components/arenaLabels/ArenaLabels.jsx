@@ -12,9 +12,8 @@ import {
   posterSrc,
   tagsFromContents,
   THUMBNAIL_TITLE,
+  CHANNEL_PREFIX,
 } from '../../arena/index.js'
-
-const CHANNEL_PREFIX = '‡'
 
 const LabelArea = styled(Grid)`
   padding-top: 120px;
