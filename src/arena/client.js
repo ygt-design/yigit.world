@@ -3,6 +3,8 @@
 const ENDPOINT = "/api/arena";
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 const CACHE_PREFIX = "arena:";
+// Never leave a visitor on the loading screen: give up and show the error.
+const TIMEOUT_MS = 20 * 1000;
 
 // ─── In-flight dedup + sessionStorage cache ──────────────
 // Clear stale arena entries on every full page load so a refresh
@@ -75,7 +77,9 @@ async function fetchArena(path, { params, skipCache = false } = {}) {
   if (inflight.has(cacheKey)) return inflight.get(cacheKey);
 
   const promise = (async () => {
-    const res = await fetch(url.toString());
+    const res = await fetch(url.toString(), {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
 
     if (res.status === 304) return null;
 

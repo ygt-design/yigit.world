@@ -3,20 +3,21 @@
 import { CHANNEL_PREFIX, LAYOUT_CHANNEL_SLUG } from "../src/arena/constants.js";
 
 const ARENA_URL = "https://api.are.na/v3";
-export const MAX_PER = 100;
+const PER = 100;
+const TIMEOUT_MS = 4000;
+const ATTEMPTS = 2;
 
-const PROJECTS_TTL = 60 * 1000;
-
-export async function arena(path, params = {}) {
+async function arenaOnce(path, params) {
   const key = process.env.ARENA_API_KEY;
   if (!key) throw new Error("ARENA_API_KEY is not set");
 
   const url = new URL(`${ARENA_URL}${path}`);
-  Object.entries(params).forEach(([name, value]) => {
-    if (value != null) url.searchParams.set(name, value);
-  });
+  Object.entries(params).forEach(([name, value]) => url.searchParams.set(name, value));
 
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${key}` } });
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
   if (!res.ok) {
     const err = new Error(`Are.na responded ${res.status} for ${path}`);
     err.status = res.status;
@@ -25,10 +26,22 @@ export async function arena(path, params = {}) {
   return res.json();
 }
 
+// Retries timeouts, network errors and 5xx. Other statuses would only fail
+// again, and retrying a 429 would make it worse.
+async function arena(path, params) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await arenaOnce(path, params);
+    } catch (err) {
+      if (attempt >= ATTEMPTS || (err.status && err.status < 500)) throw err;
+    }
+  }
+}
+
 async function arenaAll(path, params) {
   const all = [];
   for (let page = 1; ; page++) {
-    const res = await arena(path, { ...params, page, per: MAX_PER });
+    const res = await arena(path, { ...params, page, per: PER });
     all.push(...res.data);
     if (!res.meta.has_more_pages) return all;
   }
@@ -40,6 +53,7 @@ export function groupSlug() {
   return group;
 }
 
+/** The ‡ channels in the group: the only ones the site may show. */
 async function fetchProjectChannels() {
   const channels = await arenaAll(
     `/groups/${encodeURIComponent(groupSlug())}/contents`,
@@ -48,22 +62,8 @@ async function fetchProjectChannels() {
   return channels.filter((ch) => ch.title?.startsWith(CHANNEL_PREFIX));
 }
 
-let projectChannels = null; // { at, promise }, shared by concurrent requests
-
-/** The ‡ channels in the group: the only ones the site may show. */
-export function getProjectChannels(maxAge = PROJECTS_TTL) {
-  if (!projectChannels || Date.now() - projectChannels.at > maxAge) {
-    const entry = { at: Date.now(), promise: fetchProjectChannels() };
-    entry.promise.catch(() => {
-      if (projectChannels === entry) projectChannels = null;
-    });
-    projectChannels = entry;
-  }
-  return projectChannels.promise;
-}
-
 // Are.na shows the highest connection position first.
-async function getLayoutOrder() {
+async function fetchLayoutOrder() {
   const contents = await arenaAll(`/channels/${LAYOUT_CHANNEL_SLUG}/contents`);
   return contents
     .filter((item) => item.type === "Channel")
@@ -92,26 +92,90 @@ const slimBlock = ({ id, type, title, description, content, content_html, image,
   attachment: attachment?.url ? { url: attachment.url } : undefined,
 });
 
-/** Every project in site order, with its blocks. */
-export async function loadProjects() {
-  const [channels, order] = await Promise.all([
-    getProjectChannels(0),
-    getLayoutOrder().catch(() => []),
-  ]);
-  const index = new Map(order.map((id, i) => [id, i]));
-  const position = (ch) => index.get(ch.id) ?? Infinity;
+async function fetchProjects() {
+  let complete = true;
+  const missing = (what) => (err) => {
+    complete = false;
+    console.error(`[arena] ${what}:`, err.message);
+    return null;
+  };
 
-  return Promise.all(
+  const [channels, order] = await Promise.all([
+    fetchProjectChannels(),
+    fetchLayoutOrder().catch(missing("project order")),
+  ]);
+  const index = new Map((order ?? []).map((id, i) => [id, i]));
+  const position = (ch) => index.get(ch.id) ?? channels.length;
+
+  const projects = await Promise.all(
     [...channels]
-      .sort((a, b) => (position(a) === position(b) ? 0 : position(a) - position(b)))
+      .sort((a, b) => position(a) - position(b))
       .map(async ({ id, slug, title }) => {
-        const contents = await arenaAll(`/channels/${slug}/contents`);
-        return {
-          id,
-          slug,
-          title,
-          contents: contents.filter((it) => it.type !== "Channel").map(slimBlock),
-        };
+        const contents = await arenaAll(`/channels/${slug}/contents`).catch(
+          missing(slug),
+        );
+        return (
+          contents && {
+            id,
+            slug,
+            title,
+            contents: contents.filter((it) => it.type !== "Channel").map(slimBlock),
+          }
+        );
       }),
   );
+  return { projects: projects.filter(Boolean), complete };
 }
+
+// Every request is answered from this one copy, so no URL can make the server
+// ask Are.na more often than this, whatever it does to the CDN's cache.
+const FRESH_MS = 60 * 1000;
+const RETRY_MS = 15 * 1000; // after a load that failed or came back incomplete
+
+let current = null; // { until, promise }, shared by concurrent requests
+let lastGood = null;
+
+async function refresh() {
+  try {
+    const result = await fetchProjects();
+    if (result.complete) lastGood = result;
+    return lastGood ?? result;
+  } catch (err) {
+    console.error("[arena] projects:", err.message);
+    if (lastGood) return lastGood;
+    throw err;
+  }
+}
+
+/**
+ * Every project in site order, with its blocks: { projects, complete }.
+ *
+ * If Are.na has trouble this returns the last complete copy. Only a server
+ * that has never had one returns `complete: false` (a project or the site
+ * order is missing), and that must not be cached for other visitors.
+ */
+export function loadProjects() {
+  if (!current || Date.now() > current.until) {
+    const entry = { until: Infinity, promise: refresh() };
+    const settle = (ms) => {
+      entry.until = Date.now() + ms;
+    };
+    entry.promise.then(
+      ({ complete }) => settle(complete ? FRESH_MS : RETRY_MS),
+      () => settle(RETRY_MS),
+    );
+    current = entry;
+  }
+  return current.promise;
+}
+
+/**
+ * Cache-Control for a response built from loadProjects(). Vercel's CDN shares
+ * it between visitors: after `seconds` a visit still gets the saved copy
+ * instantly while a fresh one is fetched for the next visit, and the saved copy
+ * stays in use for up to a week if the fresh one fails.
+ */
+export const cacheControl = (complete, seconds) =>
+  complete
+    ? `public, max-age=0, s-maxage=${seconds}, stale-while-revalidate=86400, stale-if-error=604800`
+    : "no-store";

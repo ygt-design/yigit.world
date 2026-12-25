@@ -67,7 +67,8 @@ export function finishHtml() {
         }
 
         try {
-          const projects = await loadProjects();
+          const { projects, complete } = await loadProjects();
+          if (!complete) this.warn("Are.na was only partly reachable; the plain HTML content is incomplete.");
           html = html.replace(
             '<div id="root"></div>',
             () => `<div id="root"><div id="fallback">${contentHtml(projects)}</div></div>`,

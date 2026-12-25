@@ -2,86 +2,38 @@
 // browser. The dev server runs this same file (see vite.config.js).
 //
 //   GET /api/arena?path=/projects                 everything the site shows
-//   GET /api/arena?path=/groups/<group>/contents
-//   GET /api/arena?path=/channels/<slug>/contents&page=1&per=100
+//   GET /api/arena?path=/groups/<group>/contents  the project list
+//   GET /api/arena?path=/channels/<slug>/contents one project's blocks
 //
-// The key can also read private channels, so this is not an open proxy: it
-// only serves the ‡ project channels and the project order from "Layout".
-import { LAYOUT_CHANNEL_SLUG } from "../src/arena/constants.js";
-import {
-  arena,
-  getProjectChannels,
-  groupSlug,
-  loadProjects,
-  MAX_PER,
-} from "../server/arena.js";
-
-// Shared by all visitors on Vercel's CDN. After a minute a visit still gets the
-// saved copy instantly while a fresh one is fetched for the next visit.
-const CACHE_CONTROL = "public, max-age=0, s-maxage=60, stale-while-revalidate=86400";
-
-// Lets a project added moments ago through without waiting out the shared
-// list's TTL, while limiting how often unknown slugs can trigger a refetch.
-const PROJECTS_MIN_AGE = 5 * 1000;
+// The key can also read private channels, so this is not an open proxy: every
+// answer comes from the same copy of the ‡ projects (see server/arena.js).
+import { cacheControl, groupSlug, loadProjects } from "../server/arena.js";
 
 const json = (body, { status = 200, cache = "no-store" } = {}) =>
   Response.json(body, { status, headers: { "Cache-Control": cache } });
 
-async function isProject(slug) {
-  const has = (list) => list.some((ch) => ch.slug === slug);
-  return (
-    has(await getProjectChannels()) ||
-    has(await getProjectChannels(PROJECTS_MIN_AGE))
-  );
-}
-
-const positiveInt = (value, fallback, max = Infinity) => {
-  const n = Number(value);
-  return Number.isInteger(n) && n > 0 ? Math.min(n, max) : fallback;
-};
-
-async function load(searchParams) {
-  const path = searchParams.get("path") ?? "";
-  if (path === "/projects") return { data: await loadProjects() };
+function pick(path, projects) {
+  if (path === "/projects") return { data: projects };
 
   const [, kind, slug] =
     path.match(/^\/(groups|channels)\/([\w-]+)\/contents$/) ?? [];
+  // Always the whole list, so the client never needs to ask for a second page.
+  const page = (data) => ({ data, meta: { has_more_pages: false } });
 
   if (kind === "groups" && slug === groupSlug()) {
-    // Already every page, so the client never needs to ask for a second one.
-    return { data: await getProjectChannels(0), meta: { has_more_pages: false } };
+    return page(projects.map(({ id, slug, title }) => ({ id, type: "Channel", slug, title })));
   }
-
-  if (kind !== "channels") return null;
-
-  const isLayout = slug === LAYOUT_CHANNEL_SLUG;
-  if (!isLayout && !(await isProject(slug))) return null;
-
-  const contents = await arena(`/channels/${slug}/contents`, {
-    page: positiveInt(searchParams.get("page"), 1),
-    per: positiveInt(searchParams.get("per"), 24, MAX_PER),
-    sort: searchParams.get("sort"),
-  });
-  if (!isLayout) return contents;
-
-  // Layout is private: expose the order and nothing else about it.
-  return {
-    data: contents.data
-      .filter((item) => item.type === "Channel")
-      .map(({ id, type, connection }) => ({
-        id,
-        type,
-        connection: { position: connection?.position },
-      })),
-    meta: { has_more_pages: contents.meta.has_more_pages },
-  };
+  const project = kind === "channels" && projects.find((p) => p.slug === slug);
+  return project ? page(project.contents) : null;
 }
 
 export async function GET(request) {
   try {
-    const body = await load(new URL(request.url, "http://localhost").searchParams);
+    const { searchParams } = new URL(request.url, "http://localhost");
+    const { projects, complete } = await loadProjects();
+    const body = pick(searchParams.get("path") ?? "", projects);
     return body
-      ? json(body, { cache: CACHE_CONTROL })
+      ? json(body, { cache: cacheControl(complete, 60) })
       : json({ error: "Not found" }, { status: 404 });
   } catch (err) {
     console.error("[api/arena]", err.message);
