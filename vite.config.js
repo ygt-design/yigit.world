@@ -4,7 +4,7 @@ import basicSsl from '@vitejs/plugin-basic-ssl'
 import { GET as arena } from './api/arena.js'
 import { GET as llms } from './api/llms.js'
 import { GET as sitemap } from './api/sitemap.js'
-import { finishHtml, vercelFunctions } from './server/vitePlugins.js'
+import { finishHtml, llmsFile, vercelFunctions } from './server/vitePlugins.js'
 
 // https://vite.dev/config/
 // basic-ssl serves dev over HTTPS (self-signed cert) — required for iOS to
@@ -26,6 +26,7 @@ export default defineConfig(({ mode }) => {
         '/llms.txt': llms,
         '/sitemap.xml': sitemap,
       }),
+      llmsFile(),
       finishHtml(),
     ],
   }

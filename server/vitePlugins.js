@@ -1,7 +1,7 @@
 // Vite plugins that connect the site to its server code.
 import { Readable } from "node:stream";
 import { loadProjects } from "./arena.js";
-import { contentHtml, structuredData } from "./describe.js";
+import { contentHtml, llmsTxt, structuredData } from "./describe.js";
 
 /** Runs the Vercel functions in the dev and preview servers. */
 export function vercelFunctions(routes) {
@@ -31,8 +31,30 @@ const NO_SCRIPT_STYLE =
   "#fallback{position:static;opacity:1;pointer-events:auto;padding:20px;font-family:serif}";
 
 /**
- * Finishes index.html at build time: starts the fonts downloading right away,
- * inlines the small stylesheet, and adds the site's content as plain HTML and
+ * Saves llms.txt as a file, because agents only wait a second or two for it.
+ * If Are.na can't be reached there is no file, and the rewrite in vercel.json
+ * falls through to api/llms.js instead.
+ */
+export function llmsFile() {
+  return {
+    name: "llms-file",
+    apply: "build",
+    async generateBundle() {
+      try {
+        const { projects, complete } = await loadProjects();
+        if (!complete) throw new Error("Are.na was only partly reachable");
+        this.emitFile({ type: "asset", fileName: "llms.txt", source: llmsTxt(projects) });
+      } catch (err) {
+        this.warn(`llms.txt will be generated on request: ${err.message}`);
+      }
+    },
+  };
+}
+
+/**
+ * Finishes index.html at build time: starts the fonts and the labels' grain
+ * texture downloading right away (the browser would otherwise only find them
+ * once the page is drawn), inlines the small stylesheet, and adds the site's content as plain HTML and
  * structured data for readers that don't run JavaScript.
  */
 export function finishHtml() {
@@ -57,6 +79,15 @@ export function finishHtml() {
             },
             injectTo: "head-prepend",
           }));
+
+        const grain = files.find((f) => /\/grain-[^/]*\.png$/.test(f.fileName));
+        if (grain) {
+          tags.push({
+            tag: "link",
+            attrs: { rel: "preload", as: "image", href: `/${grain.fileName}`, fetchpriority: "high" },
+            injectTo: "head-prepend",
+          });
+        }
 
         const css = files.find((f) => f.fileName.endsWith(".css"));
         if (css) {
