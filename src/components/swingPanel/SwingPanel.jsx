@@ -65,7 +65,7 @@ export default function SwingPanel({ children }) {
 
   return (
     <Panel ref={localRef}>
-      <Scroller>{children}</Scroller>
+      <Scroller as="main">{children}</Scroller>
     </Panel>
   )
 }

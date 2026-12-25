@@ -8,3 +8,8 @@ export const CHANNEL_PREFIX = "‡";
 // Private channel holding connections to the project channels in the order
 // they should appear on the site.
 export const LAYOUT_CHANNEL_SLUG = "layout-it08wro-e2k";
+
+export const cleanTitle = (title) =>
+  (title ?? "")
+    .replace(new RegExp(`^${CHANNEL_PREFIX}\\s*`), "")
+    .trim();

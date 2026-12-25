@@ -3,17 +3,11 @@ import styled from 'styled-components'
 import { Grid, GridCell, GRID } from '../../grid/index.js'
 import Label from '../label/Label.jsx'
 import MobileAbout from '../mobileAbout/MobileAbout.jsx'
-import {
-  getGroupChannels,
-  getLayoutChannelOrder,
-  fetchAllChannelContents,
-  useArenaRefresh,
-  mediaSrc,
-  posterSrc,
-  tagsFromContents,
-  THUMBNAIL_TITLE,
-  CHANNEL_PREFIX,
-} from '../../arena/index.js'
+import { projectSlug } from '../../arena/index.js'
+import useArenaProjects from '../../arena/useArenaProjects.js'
+
+// Labels that can be on screen when the page opens (two rows on desktop).
+const PRIORITY_LABELS = 4
 
 const LabelArea = styled(Grid)`
   padding-top: 120px;
@@ -104,9 +98,23 @@ const MobileAboutCell = styled(GridCell)`
   }
 `
 
-const cleanTitle = (title) => (title ?? '').replace(/^‡\s*/, '').trim()
+// A real link, so keyboards, search engines and AI agents can find and open the
+// project. A plain click falls through to the label's own onClick.
+const TitleLink = styled.a`
+  &&,
+  &&:link,
+  &&:visited {
+    color: inherit;
+    text-decoration: none;
+  }
+`
 
-function LabelFront({ title, tags }) {
+function handleTitleClick(e) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) e.stopPropagation()
+  else e.preventDefault()
+}
+
+function LabelFront({ title, tags, href }) {
   return (
     <>
       <ul className="label-front-top" aria-label="Skills">
@@ -115,7 +123,11 @@ function LabelFront({ title, tags }) {
         ))}
       </ul>
       <div className="label-front-bottom">
-        <span>{title}</span>
+        <span>
+          <TitleLink href={href} draggable={false} onClick={handleTitleClick}>
+            {title}
+          </TitleLink>
+        </span>
       </div>
     </>
   )
@@ -130,9 +142,7 @@ export default function ArenaLabels({
   onClearTags,
   onReadManifesto,
 }) {
-  const refreshKey = useArenaRefresh()
-  const [items, setItems] = useState([])
-  const [status, setStatus] = useState('loading')
+  const { items, status } = useArenaProjects()
   const [footprints, setFootprints] = useState({})
 
   const onReadyRef = useRef(onReady)
@@ -141,71 +151,9 @@ export default function ArenaLabels({
   })
 
   useEffect(() => {
-    let cancelled = false
-    const skipCache = refreshKey > 0
-
-    ;(async () => {
-      try {
-        const [channels, layoutOrder] = await Promise.all([
-          getGroupChannels(undefined, { skipCache }),
-          getLayoutChannelOrder({ skipCache }).catch(() => []),
-        ])
-        const orderIndex = new Map(layoutOrder.map((id, i) => [id, i]))
-        const flagged = channels
-          .filter((ch) => (ch.title ?? '').startsWith(CHANNEL_PREFIX))
-          .sort(
-            (a, b) =>
-              (orderIndex.get(a.id) ?? Infinity) -
-              (orderIndex.get(b.id) ?? Infinity),
-          )
-
-        const built = await Promise.all(
-          flagged.map(async (ch) => {
-            const contents = await fetchAllChannelContents(ch.slug, { skipCache })
-            const thumb = contents.find(
-              (it) =>
-                it.type !== 'Channel' &&
-                it.title?.toLowerCase() === THUMBNAIL_TITLE.toLowerCase(),
-            )
-
-            const thumbIdx = contents.findIndex((it) => it.id === thumb?.id)
-            const after = thumbIdx >= 0 ? contents.slice(thumbIdx + 1) : contents
-            const stackBlock = after.find(
-              (it) => it.type !== 'Channel' && mediaSrc(it),
-            )
-            const stackSrc = mediaSrc(stackBlock, { size: 'medium' })
-
-            return {
-              id: ch.id,
-              slug: ch.slug,
-              title: cleanTitle(ch.title),
-              image: mediaSrc(thumb, { size: 'medium' }),
-              poster: posterSrc(thumb, { size: 'medium' }),
-              backStack: stackSrc
-                ? [{ src: stackSrc, poster: posterSrc(stackBlock, { size: 'medium' }) }]
-                : [],
-              tags: tagsFromContents(contents),
-            }
-          }),
-        )
-
-        if (!cancelled) {
-          setItems(built)
-          setStatus('ready')
-          onReadyRef.current?.(built)
-        }
-      } catch {
-        if (!cancelled) {
-          setStatus('error')
-          onReadyRef.current?.()
-        }
-      }
-    })()
-
-    return () => {
-      cancelled = true
-    }
-  }, [refreshKey])
+    if (status === 'ready') onReadyRef.current?.(items)
+    else if (status === 'error') onReadyRef.current?.()
+  }, [items, status])
 
   const selectedLower = selectedTags.map((t) => t.toLowerCase())
   const visibleItems =
@@ -234,7 +182,7 @@ export default function ArenaLabels({
         {status === 'ready' && visibleItems.length === 0 && (
           <StatusText>No projects match the selected tags.</StatusText>
         )}
-        {visibleItems.map((item) => (
+        {visibleItems.map((item, i) => (
           <LabelCell
             key={item.id}
             ref={observeCell}
@@ -248,6 +196,7 @@ export default function ArenaLabels({
               backgroundImage={item.image}
               backgroundPoster={item.poster}
               backStack={item.backStack}
+              priority={i < PRIORITY_LABELS}
               onFootprint={(px) =>
                 setFootprints((prev) =>
                   px > (prev[item.id] ?? 0) ? { ...prev, [item.id]: px } : prev,
@@ -262,7 +211,11 @@ export default function ArenaLabels({
                 })
               }
             >
-              <LabelFront title={item.title} tags={item.tags} />
+              <LabelFront
+                title={item.title}
+                tags={item.tags}
+                href={`/?project=${encodeURIComponent(projectSlug(item))}`}
+              />
             </Label>
           </LabelCell>
         ))}

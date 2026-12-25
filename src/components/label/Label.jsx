@@ -1,6 +1,7 @@
 import { useRef, useEffect, useState } from 'react'
 import { useSwing } from '../../motion/swingContext.js'
 import { deviceTilt, subscribeTilt, initDeviceTilt } from '../../motion/deviceTilt.js'
+import { trackPriorityImage, whenHeavyMediaMayLoad } from './mediaPriority.js'
 import './Label.css'
 
 const GRAVITY = 18
@@ -34,6 +35,9 @@ const VIDEO_RE = /\.(mp4|webm|ogv|ogg|mov|m4v)(\?.*)?$/i
 const isVideoSrc = (src, type) =>
   type === 'video' || (typeof src === 'string' && VIDEO_RE.test(src))
 
+// Animated GIFs can weigh as much as a video, so they wait their turn too.
+const isGif = (src) => typeof src === 'string' && /\.gif(\?.*)?$/i.test(src)
+
 const visibilityCallbacks =
   typeof WeakMap === 'undefined' ? null : new WeakMap()
 const visibilityObserver =
@@ -54,25 +58,38 @@ const assignRef = (ref, node) => {
   else if (ref) ref.current = node
 }
 
+function useHeavyMediaMayLoad() {
+  const [may, setMay] = useState(false)
+  useEffect(() => whenHeavyMediaMayLoad(() => setMay(true)), [])
+  return may
+}
+
+function GifImage({ src, ...props }) {
+  const mayLoad = useHeavyMediaMayLoad()
+  return <img {...props} src={mayLoad ? src : undefined} />
+}
+
 function LazyVideo({ src, poster, className, refProp, style, onMeasure }) {
   const elRef = useRef(null)
-  const [load, setLoad] = useState(
+  const [near, setNear] = useState(
     () => typeof IntersectionObserver === 'undefined',
   )
+  const mayLoad = useHeavyMediaMayLoad()
+  const load = near && mayLoad
 
   useEffect(() => {
-    if (load) return
+    if (near) return
     const el = elRef.current
     if (!el) return
     const io = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) setLoad(true)
+        if (entries.some((entry) => entry.isIntersecting)) setNear(true)
       },
       { rootMargin: '25%' },
     )
     io.observe(el)
     return () => io.disconnect()
-  }, [load])
+  }, [near])
 
   useEffect(() => {
     if (load) elRef.current?.play?.().catch(() => {})
@@ -98,7 +115,7 @@ function LazyVideo({ src, poster, className, refProp, style, onMeasure }) {
   )
 }
 
-function BackMedia({ src, type, poster, className, refProp, style, onMeasure }) {
+function BackMedia({ src, type, poster, priority, className, refProp, style, onMeasure }) {
   if (isVideoSrc(src, type)) {
     return (
       <LazyVideo
@@ -111,14 +128,20 @@ function BackMedia({ src, type, poster, className, refProp, style, onMeasure }) 
       />
     )
   }
+  const Img = isGif(src) ? GifImage : 'img'
+  const first = priority && !isGif(src)
   return (
-    <img
+    <Img
       className={className}
-      ref={refProp}
+      ref={(node) => {
+        if (first) trackPriorityImage(node)
+        assignRef(refProp, node)
+      }}
       style={style}
       src={src}
       alt=""
-      loading="lazy"
+      loading={first ? 'eager' : 'lazy'}
+      fetchPriority={first ? 'high' : undefined}
       decoding="async"
       onLoad={onMeasure}
     />
@@ -137,8 +160,9 @@ function GhostMedia({ src, type, refProp, style }) {
       />
     )
   }
+  const Img = isGif(src) ? GifImage : 'img'
   return (
-    <img
+    <Img
       className="label-ghost-media"
       ref={refProp}
       style={style}
@@ -252,6 +276,7 @@ function Label({
   standalone = false,
   ignoreCursor = false,
   startAtRest = false,
+  priority = false,
   onClick,
   onFootprint,
   children,
@@ -569,6 +594,7 @@ function Label({
                   src={src}
                   type={type}
                   poster={poster}
+                  priority={priority}
                   className="label-back-layer"
                   refProp={(node) => {
                     layerRefs.current[i] = node
@@ -581,6 +607,7 @@ function Label({
             <BackMedia
               src={backgroundImage}
               poster={backgroundPoster}
+              priority={priority}
               className="label-back-panel"
               refProp={backRef}
               onMeasure={measure}
